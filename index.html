@@ -126,6 +126,12 @@ input:focus,select:focus,textarea:focus{border-color:var(--ink);outline:none}
 .doc .sig{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:28px;font-size:14px}
 .doc .sig div{border-top:1px solid var(--ink);padding-top:6px}
 .disc{font-size:12px;color:var(--muted);margin-top:10px}
+.drop{border:1.5px dashed var(--line,#ccc);border-radius:var(--r,4px);padding:14px 18px;margin:0 0 16px;display:flex;gap:12px;align-items:center;justify-content:space-between;font-size:14px;color:var(--muted);cursor:pointer;transition:background .15s,border-color .15s}
+.drop b{color:var(--ink)}
+.drop.on,body.dragging .drop{border-color:var(--red);background:color-mix(in srgb,var(--red) 7%,transparent);color:var(--ink)}
+.ai-note{background:color-mix(in srgb,var(--red) 7%,transparent);border-left:3px solid var(--red);padding:10px 14px;font-size:13px;line-height:1.5}
+.steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;font-size:14px}
+.steps li{color:var(--muted)} .steps li.now{color:var(--ink);font-weight:500} .steps li.done{color:var(--ink)} .steps li.done::before{content:"✓ ";color:var(--good,#2a7)} .steps li.now::before{content:"→ ";color:var(--red)}
 /* compare */
 .cmp th[scope=row]{font-size:12px;color:var(--red);font-weight:500;width:160px;vertical-align:top;border-bottom:1px solid var(--line);padding:10px}
 .cmp td.diff{background:var(--red-soft)}
@@ -609,19 +615,21 @@ function fieldHTML(f, v){
   const open = f.k === "link" && /^https?:\/\//.test(v||"") ? ` <a href="${esc(v)}" target="_blank" rel="noopener" style="color:var(--accent);font-weight:500">Open file ↗</a>` : "";
   return `<label class="${cls}">${esc(f.l)}${f.req?" *":""}${open}${inp}</label>`;
 }
-function openForm(col, rec = {}, preset = {}){
+function openForm(col, rec = {}, preset = {}, opt = {}){
   const sc = SCHEMA[col]; const r = {...preset, ...rec}; const isNew = !rec.id;
   const layer = $("#layer");
   layer.innerHTML = `<div class="scrim" id="scrim"><form class="modal" id="fm" novalidate>
     <div class="row" style="justify-content:space-between"><h2>${isNew?"Add":"Edit"} ${esc(sc.title.toLowerCase())}</h2><button type="button" class="btn ghost sm" id="fm-x">Close</button></div>
     <datalist id="dl-brands">${brandNames().map(b=>`<option value="${esc(b)}">`).join("")}</datalist>
     <datalist id="dl-clients">${clientNames().map(b=>`<option value="${esc(b)}">`).join("")}</datalist>
+    ${opt.note ? `<div class="ai-note">${opt.note}</div>` : ""}
     <div class="fgrid">${sc.fields.map(f=>fieldHTML(f, r[f.k])).join("")}</div>
     <p id="fm-err" class="disc" style="color:var(--bad)" hidden></p>
     <div class="foot"><div>${isNew?"":`<button type="button" class="btn danger" id="fm-del">Delete</button>`}</div>
     <div class="row"><button type="button" class="btn" id="fm-c">Cancel</button><button class="btn primary" ${canWrite?"":"disabled"}>${isNew?"Add":"Save changes"}</button></div></div>
   </form></div>`;
-  const close = () => { layer.innerHTML = ""; document.removeEventListener("keydown", onEsc); };
+  let saved = false;
+  const close = () => { layer.innerHTML = ""; document.removeEventListener("keydown", onEsc); if (!saved && opt.onCancel) opt.onCancel(); };
   const onEsc = e => { if (e.key === "Escape") close(); };
   document.addEventListener("keydown", onEsc);
   $("#fm-x").onclick = $("#fm-c").onclick = close;
@@ -634,7 +642,7 @@ function openForm(col, rec = {}, preset = {}){
   setTimeout(()=>$("#fm input, #fm select")?.focus(), 30);
   $("#fm").onsubmit = async e => {
     e.preventDefault();
-    const out = {...rec};
+    const out = {...(opt.extra||{}), ...rec};
     for (const f of sc.fields){
       const el = $("#fm-"+f.k);
       let v = f.type === "check" ? el.checked : el.value.trim();
@@ -644,7 +652,10 @@ function openForm(col, rec = {}, preset = {}){
     }
     if (out.example && !isNew) delete out.example;
     if (col !== "brands" && col !== "contacts" && out.brand && !S.brands.some(b=>b.name===out.brand)) await save("brands", {name:out.brand});
-    try { await save(col, out); close(); toast(isNew ? sc.title + " added" : "Changes saved"); } catch {}
+    try {
+      const id = await save(col, out); saved = true; close();
+      if (opt.onSaved) await opt.onSaved({...out, id}); else toast(isNew ? sc.title + " added" : "Changes saved");
+    } catch {}
   };
 }
 
@@ -807,7 +818,7 @@ contracts(){
   const talents = [...new Set(S.contracts.map(c=>c.client).filter(Boolean))].sort();
   const cols = STAGES.map(st => ({st, list: rows.filter(c=>stageOf(c)===st).sort((a,b)=> st==="Completed" ? (b.end||b.start||"").localeCompare(a.end||a.start||"") : (a.end||"9").localeCompare(b.end||"9"))}));
   const total = st => cols.find(x=>x.st===st).list.reduce((s,c)=>s+(+c.value||0),0);
-  return header("Deals", "Every talent × brand partnership, from first pitch to final payment. Open a card to update its stage or terms.", `${dealToggle()}${addBtn("contracts","New deal")}`) +
+  return header("Deals", "Every talent × brand partnership, from first pitch to final payment. Open a card to update its stage or terms.", `${dealToggle()}${canWrite?`<button class="btn" data-drop>Add from PDF</button>`:""}${addBtn("contracts","New deal")}`) + dropZone() +
   `<div class="toolbar"><input type="search" id="d-q" placeholder="Search brand, talent, deal" value="${esc(UI.dQ||"")}" aria-label="Search deals">
     <select id="d-talent" aria-label="Talent"><option value="">All talent</option>${talents.map(t=>`<option ${t===UI.dTalent?"selected":""}>${esc(t)}</option>`).join("")}</select>
     <span class="spacer"></span><span style="font-size:13px;color:var(--muted)">Live value <b style="color:var(--ink)">${money(total("Live")+total("Contracted"))}</b> · Pipeline <b style="color:var(--ink)">${money(total("Pitch")+total("In conversation")+total("Negotiating"))}</b></span></div>
@@ -823,7 +834,7 @@ _contractsTable(){
   rows.sort((a,b)=>(a.end||"9999").localeCompare(b.end||"9999"));
   [...UI.cSel].forEach(id => { if (!S.contracts.some(c=>c.id===id)) UI.cSel.delete(id); });
   const sel = S.contracts.filter(c=>UI.cSel.has(c.id));
-  return header("Deals", "All agreements as a table. Tick two to four to compare their terms side by side.", `${dealToggle()}${addBtn("contracts","New deal")}`) +
+  return header("Deals", "All agreements as a table. Tick two to four to compare their terms side by side.", `${dealToggle()}${canWrite?`<button class="btn" data-drop>Add from PDF</button>`:""}${addBtn("contracts","New deal")}`) + dropZone() +
   `<div class="panel"><div class="toolbar">
      <input type="search" id="c-q" placeholder="Search contracts" value="${esc(UI.cQ)}" aria-label="Search contracts">
      <select id="c-brand" aria-label="Filter by brand"><option value="">All brands</option>${brandNames().map(b=>`<option ${b===UI.cBrand?"selected":""}>${esc(b)}</option>`).join("")}</select>
@@ -1152,6 +1163,85 @@ async function download(filename, data){
   const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([data],{type:"text/plain"})); a.download=filename; document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
 
+/* ---------------- add a deal from a PDF (read by Claude) ---------------- */
+const AI_ON = () => !!CFG.AI_HELPER_URL;
+function dropZone(){
+  if (!canWrite) return "";
+  return `<div class="drop" id="drop" role="button" tabindex="0"><span><b>Drop a signed contract here</b> (PDF) or click to choose one. ${AI_ON() ? "Claude reads it, fills in the deal and files it under the talent's Agreements folder. You check it before it saves." : "It's uploaded to Agreements and a new deal opens with the link filled in."}</span><span class="btn sm">Choose PDF</span></div>`;
+}
+function pickContract(){
+  const i = document.createElement("input"); i.type = "file"; i.accept = "application/pdf,.pdf";
+  i.onchange = () => i.files[0] && ingestContract(i.files[0]); i.click();
+}
+function progress(steps){
+  const layer = $("#layer");
+  const draw = (at, err) => { layer.innerHTML = `<div class="scrim"><div class="modal" style="width:min(460px,100%)"><h2>Adding contract</h2>
+    <ol class="steps">${steps.map((t,i)=>`<li class="${i<at?"done":i===at&&!err?"now":""}">${esc(t)}</li>`).join("")}</ol>
+    ${err ? `<p class="disc" style="color:var(--bad);font-size:14px">${esc(err)}</p><div class="foot"><div></div><button class="btn" id="pg-x">Close</button></div>` : ""}</div></div>`;
+    const x = $("#pg-x"); if (x) x.onclick = () => layer.innerHTML = ""; };
+  draw(0); return draw;
+}
+const fileSafe = s => String(s||"").replace(/[\\/:*?"<>|]+/g," ").replace(/\s+/g," ").trim();
+function stageFor(d){
+  if (!d.signed) return {stage:"Negotiating", status:"In negotiation"};
+  const t = today();
+  if (d.end && d.end < t) return {stage:"Completed", status:"Expired"};
+  if (d.start && d.start > t) return {stage:"Contracted", status:"Active"};
+  return {stage: d.start ? "Live" : "Contracted", status:"Active"};
+}
+async function ingestContract(file){
+  if (!canWrite) return toast("You need edit access to add deals.");
+  if (!/pdf$/i.test(file.type) && !/\.pdf$/i.test(file.name)) return toast("Drop a PDF.");
+  if (!CFG.AGREEMENTS_FOLDER_ID) return toast("Agreements folder isn't set in config.js.");
+  const steps = ["Uploading to Drive", ...(AI_ON() ? ["Claude is reading the contract (about 30 seconds)"] : []), "Opening the deal for you to check"];
+  const draw = progress(steps);
+  let up;
+  try { up = await G.upload(CFG.AGREEMENTS_FOLDER_ID, file, file.name); }
+  catch(e){ return draw(0, failMsg(e, "upload")); }
+  let d = {title: file.name.replace(/\.pdf$/i,"")}, read = false;
+  if (AI_ON()){
+    draw(1);
+    try {
+      const r = await fetch(CFG.AI_HELPER_URL, {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"},
+        body: JSON.stringify({token: G.accessToken(), fileId: up.id, roster: S.clients.map(c=>c.name).filter(Boolean), brands: brandNames()})});
+      const j = await r.json();
+      if (j.ok && j.deal){ d = j.deal; read = true; } else toast(j.error || "Claude couldn't read it. Fill the deal in by hand.");
+    } catch { toast("Couldn't reach the contract reader. Fill the deal in by hand."); }
+  }
+  draw(steps.length - 1);
+  const st = read ? stageFor(d) : {stage:"Contracted", status:"Active"};
+  const preset = {...d, ...st, link: up.webViewLink, value: d.value ?? null, noticeDays: d.noticeDays ?? null};
+  delete preset.signed;
+  const dupe = read && S.contracts.find(c => c.client && c.client===d.client && c.brand && c.brand.toLowerCase()===String(d.brand).toLowerCase() && (c.start||"")===(d.start||""));
+  const note = (read
+      ? `<b>Read by Claude.</b> Check each field against the contract before saving. ${d.signed ? "" : "It didn't find signatures, so this is marked as still negotiating. "}`
+      : `<b>Uploaded.</b> Fill in the deal details below. `)
+    + `When you save, the PDF is filed in <b>Agreements › ${esc(d.client || "the talent's folder")}</b>. Cancel removes the upload.`
+    + (dupe ? `<br><b>Possible duplicate:</b> “${esc(dupe.title)}” has the same talent, brand and start date.` : "");
+  openForm("contracts", {}, preset, {
+    note, extra: {source: read ? "Added from PDF (read by Claude)" : "Added from PDF"},
+    onSaved: async rec => {
+      try {
+        const folder = await G.folderIn(CFG.AGREEMENTS_FOLDER_ID, rec.client || "Unassigned");
+        const name = fileSafe(`${rec.client ? rec.client + " x " : ""}${rec.brand || ""} - ${rec.title}`).slice(0,150) + ".pdf";
+        await G.move(up.id, folder, name);
+        toast(`Deal added and filed under ${rec.client || "Unassigned"}`);
+      } catch(e){ toast("Deal saved, but the PDF couldn't be moved: " + failMsg(e, "move")); }
+    },
+    onCancel: () => { G.trash(up.id).then(() => toast("Upload removed"), () => {}); }
+  });
+}
+let dragDepth = 0;
+document.addEventListener("dragenter", e => { if (UI.view==="contracts" && canWrite && [...(e.dataTransfer?.types||[])].includes("Files")){ dragDepth++; document.body.classList.add("dragging"); } });
+document.addEventListener("dragleave", () => { if (dragDepth && !--dragDepth) document.body.classList.remove("dragging"); });
+document.addEventListener("dragover", e => { if (UI.view==="contracts" && canWrite) e.preventDefault(); });
+document.addEventListener("drop", e => {
+  if (UI.view!=="contracts" || !canWrite) return;
+  e.preventDefault(); dragDepth = 0; document.body.classList.remove("dragging");
+  const f = [...(e.dataTransfer?.files||[])].find(f => /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name));
+  f ? ingestContract(f) : toast("Drop a PDF.");
+});
+
 /* ---------------- bindings ---------------- */
 function bindRowActions(root = document){
   root.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => { const [col,id] = b.dataset.edit.split(":"); const r = S[col].find(x=>x.id===id); if (r) openForm(col, r); });
@@ -1162,6 +1252,7 @@ const BIND = {
     document.querySelectorAll("[data-dview]").forEach(b => b.onclick = () => { UI.dealView = b.dataset.dview; render(); });
     if (UI.view !== "clients") document.querySelectorAll("[data-client]").forEach(b => b.onclick = () => { UI.client = b.dataset.client; location.hash = "#clients"; });
     document.querySelectorAll("[data-newdeal]").forEach(b => b.onclick = () => openForm("contracts", {}, {client:b.dataset.newdeal, stage:"Pitch", status:"Draft"}));
+    document.querySelectorAll("[data-drop], #drop").forEach(b => b.onclick = pickContract);
     bindRowActions();
   },
   overview(){ BIND._common(); },

@@ -183,8 +183,21 @@
     ]);
     return api(`${UPLOAD}?uploadType=multipart&fields=id,name,webViewLink&${ALL}`, { method: "POST", body, headers: { "Content-Type": `multipart/related; boundary=${boundary}` } });
   }
+  /* Finds a subfolder by name (case-insensitive), creating it if missing. */
+  async function folderIn(parentId, name) {
+    const kids = await listFolder(parentId);
+    const hit = kids.find(f => f.mimeType === "application/vnd.google-apps.folder" && f.name.trim().toLowerCase() === name.trim().toLowerCase());
+    if (hit) return hit.id;
+    return (await api(`${DRIVE}?fields=id&${ALL}`, J("POST", { name: name.trim(), mimeType: "application/vnd.google-apps.folder", parents: [parentId] }))).id;
+  }
+  async function move(id, toFolder, name) {
+    const f = await api(`${DRIVE}/${id}?fields=parents&${ALL}`);
+    const rm = (f.parents || []).filter(p => p !== toFolder).join(",");
+    return api(`${DRIVE}/${id}?addParents=${toFolder}${rm ? "&removeParents=" + rm : ""}&fields=id,webViewLink&${ALL}`, J("PATCH", name ? { name } : {}));
+  }
+  const accessToken = () => (hasToken() ? token : null);
   const trash = id => api(`${DRIVE}/${id}?${ALL}`, J("PATCH", { trashed: true }));
   const whoami = () => api(USERINFO);
 
-  window.HQ = { hasToken, signIn, signOut, whoami, ensureTabs, readAll, upsert, del, canEdit, listFolder, fileBlob, upload, trash };
+  window.HQ = { hasToken, signIn, signOut, whoami, ensureTabs, readAll, upsert, del, canEdit, listFolder, fileBlob, upload, trash, folderIn, move, accessToken };
 })();
