@@ -1,0 +1,11 @@
+/* BCG HQ settings. None of these are secrets: they only point at Google files,
+   and only people those files are shared with can open them. See SETUP.md for where each value comes from. */
+window.HQ_CONFIG = {
+  CLIENT_ID: "",                    // Google Cloud OAuth client ID, ends in .apps.googleusercontent.com
+  DOMAIN: "brandcreativegroup.com", // only Google accounts on this domain can sign in
+  SHEET_ID: "",                     // "BCG HQ Data" Google Sheet
+  PHOTOS_FOLDER_ID: "",             // "Photos" folder (talent headshots)
+  VAULT_SHEET_ID: "",               // "BCG HQ Vault" Google Sheet, in the admin-only folder
+  VAULT_FOLDER_ID: "",              // admin-only folder that holds passport / ID scans
+  POLL_SECONDS: 60                  // how often open dashboards pick up other people's changes
+};

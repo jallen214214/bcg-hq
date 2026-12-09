@@ -1,0 +1,6 @@
+.DS_Store
+*.xlsx
+seed/
+photos/
+data/
+config.local.js
