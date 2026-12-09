@@ -1,7 +1,7 @@
 /* BCG HQ settings. None of these are secrets: they only point at Google files,
    and only people those files are shared with can open them. See SETUP.md for where each value comes from. */
 window.HQ_CONFIG = {
-  CLIENT_ID: "",                    // Google Cloud OAuth client ID, ends in .apps.googleusercontent.com
+  CLIENT_ID: "542016398306-se9nnmnh9dvkp4qp883rejlhp5l5vt5a.apps.googleusercontent.com",                    // Google Cloud OAuth client ID, ends in .apps.googleusercontent.com
   DOMAIN: "brandcreativegroup.com", // only Google accounts on this domain can sign in
   SHEET_ID: "1F8YI7_Mh_FLC02tb5fnqaXuuWKjrfOKsnSm-yILh66U",                     // "BCG HQ Data" Google Sheet
   PHOTOS_FOLDER_ID: "1pToMfFZ7XJvYnHt91xuroguEnlnEJLP9",             // "Photos" folder (talent headshots)
