@@ -7,5 +7,6 @@ window.HQ_CONFIG = {
   PHOTOS_FOLDER_ID: "",             // "Photos" folder (talent headshots)
   VAULT_SHEET_ID: "",               // "BCG HQ Vault" Google Sheet, in the admin-only folder
   VAULT_FOLDER_ID: "",              // admin-only folder that holds passport / ID scans
-  POLL_SECONDS: 60                  // how often open dashboards pick up other people's changes
+  POLL_SECONDS: 60,                 // how often open dashboards pick up other people's changes
+  PASSWORD_HASH: ""                 // team password, scrambled. Set it with: python3 set-password.py
 };
