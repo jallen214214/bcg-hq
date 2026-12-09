@@ -3,12 +3,22 @@
 Run from this folder:  python3 set-password.py
 The password is typed privately and never saved. Only a scrambled version (a salted PBKDF2 hash) goes into config.js.
 Then publish:  git commit -am "Update team password" && git push"""
-import base64, getpass, hashlib, os, re, sys
+import base64, getpass, hashlib, os, re, subprocess, sys
 
-pw = getpass.getpass("New team password: ")
+def ask(prompt):
+    """--dialog: a Mac pop-up with a hidden field, for when a terminal prompt isn't usable."""
+    if "--dialog" not in sys.argv:
+        return getpass.getpass(prompt + " ")
+    script = f'text returned of (display dialog "{prompt}" default answer "" with hidden answer with title "BCG HQ" buttons {{"Cancel", "OK"}} default button "OK")'
+    r = subprocess.run(["osascript", "-e", script], capture_output=True, text=True)
+    if r.returncode != 0:
+        sys.exit("Cancelled. Nothing was changed.")
+    return r.stdout.rstrip("\n")
+
+pw = ask("New team password (at least 10 characters):")
 if len(pw) < 10:
-    sys.exit("Use at least 10 characters. Nothing was changed.")
-if getpass.getpass("Type it again: ") != pw:
+    sys.exit("Use at least 10 characters" + (" (the box was empty)" if not pw else "") + ". Nothing was changed.")
+if ask("Type the password again:") != pw:
     sys.exit("Those didn't match. Nothing was changed.")
 iters = 600_000
 salt = os.urandom(16)
