@@ -69,6 +69,7 @@ h3{font-size:12px;font-weight:500;letter-spacing:0;color:var(--red);margin:0}
 .grid{display:grid;gap:16px}
 .g4{grid-template-columns:repeat(4,minmax(0,1fr))}
 .g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.full-span{grid-column:1/-1}
 .split{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}
 .stat{display:flex;flex-direction:column;gap:8px}
 .stat .v{font-family:var(--f-display);font-weight:700;font-size:34px;line-height:1;letter-spacing:-.05em;font-variant-numeric:tabular-nums}
@@ -584,6 +585,7 @@ const SCHEMA = {
     {k:"sizes",l:"Measurements & sizes",type:"textarea",full:1},
     {k:"brandPrefs",l:"Brand preferences",type:"textarea",full:1},
     {k:"decks",l:"Decks & one-sheets",type:"textarea",full:1,ph:"One per line"},
+    {k:"files",l:"Files: riders, NDA forms, decks (one per line: Label | link)",type:"textarea",full:1,ph:"Rider 2026 | https://drive.google.com/…"},
     {k:"notes",l:"Notes",type:"textarea",full:1}]},
   ndas:{title:"NDA record", fields:[
     {k:"counterparty",l:"Counterparty",req:1},{k:"brand",l:"Brand",type:"brand"},
@@ -991,6 +993,15 @@ function block(title, text, copyable){
   if (!text) return "";
   return `<div class="panel"><div class="row" style="justify-content:space-between;margin-bottom:10px"><h3>${esc(title)}</h3>${copyable?`<button class="btn ghost sm" data-copytext="${esc(text)}">Copy</button>`:""}</div><div style="white-space:pre-wrap;font-size:14px;line-height:1.6">${esc(text)}</div></div>`;
 }
+/* Profile files: one per line, "Label | link". The kind tag comes from the label. */
+function fileKind(l){ return /rider/i.test(l)?"Rider":/nda|confidential/i.test(l)?"NDA":/deck|one.?sheet|epk|press kit|media card/i.test(l)?"Deck":/call.?sheet|itinerar/i.test(l)?"Call sheet":"File"; }
+function filesBlock(text){
+  const rows = String(text||"").split("\n").map(l=>l.trim()).filter(Boolean).map(l=>{ const i=l.lastIndexOf("|"); const label=(i>-1?l.slice(0,i):l).trim(), url=(i>-1?l.slice(i+1):"").trim(); return {label, url:/^https?:\/\//.test(url)?url:""}; });
+  if (!rows.length) return "";
+  const order = ["Rider","NDA","Deck","Call sheet","File"];
+  rows.sort((a,b)=>order.indexOf(fileKind(a.label))-order.indexOf(fileKind(b.label)));
+  return `<div class="panel full-span"><h3 style="margin-bottom:6px">Files</h3><div class="att">${rows.map(r=>`<div class="it"><span class="k">${fileKind(r.label)}</span><span class="w">${esc(r.label)}</span><span class="r">${r.url?`<a class="btn sm" href="${esc(r.url)}" target="_blank" rel="noopener">Open</a>`:""}</span></div>`).join("")}</div></div>`;
+}
 function clientDetail(c){
   const tx = clientTx(c).filter(t=>t.kind==="Income");
   const years = [...new Set(tx.map(t=>(t.date||"").slice(0,4)))].sort();
@@ -1023,9 +1034,10 @@ function clientDetail(c){
     ${block("Glam", c.glam, true)}
     ${block("Brand preferences", c.brandPrefs)}
     ${block("Decks & one-sheets", c.decks)}
+    ${filesBlock(c.files)}
     ${block("Notes", c.notes)}
   </div>
-  ${!c.sizes&&!c.team&&!c.glam&&!c.brandPrefs&&!c.decks&&!c.notes?`<div class="empty">No profile details yet. Use “Edit profile” to add team, glam, sizes and brand preferences.</div>`:""}
+  ${!c.sizes&&!c.team&&!c.glam&&!c.brandPrefs&&!c.decks&&!c.files&&!c.notes?`<div class="empty">No profile details yet. Use “Edit profile” to add team, glam, sizes, brand preferences and files.</div>`:""}
   <div class="panel" style="margin-top:16px"><div class="row" style="justify-content:space-between;margin-bottom:12px"><h2>Open deals</h2><button class="btn sm" data-newdeal="${esc(c.name)}" ${canWrite?"":"disabled"}>New deal for ${esc(c.name.split(" ")[0])}</button></div>
     ${liveKs.length?dealRows(liveKs):`<div class="empty">No open deals.</div>`}</div>
   ${pastKs.length?`<details class="panel" style="margin-top:16px"><summary style="cursor:pointer"><h2 style="display:inline">Deal history</h2> <span style="color:var(--muted);font-size:13px;margin-left:6px">${pastKs.length} completed · ${money(pastKs.reduce((s,k)=>s+(+k.value||0),0))}</span></summary><div style="margin-top:12px">${dealRows(pastKs)}</div></details>`:""}
