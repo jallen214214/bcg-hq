@@ -3,10 +3,10 @@
 window.HQ_CONFIG = {
   CLIENT_ID: "",                    // Google Cloud OAuth client ID, ends in .apps.googleusercontent.com
   DOMAIN: "brandcreativegroup.com", // only Google accounts on this domain can sign in
-  SHEET_ID: "",                     // "BCG HQ Data" Google Sheet
-  PHOTOS_FOLDER_ID: "",             // "Photos" folder (talent headshots)
-  VAULT_SHEET_ID: "",               // "BCG HQ Vault" Google Sheet, in the admin-only folder
-  VAULT_FOLDER_ID: "",              // admin-only folder that holds passport / ID scans
+  SHEET_ID: "1F8YI7_Mh_FLC02tb5fnqaXuuWKjrfOKsnSm-yILh66U",                     // "BCG HQ Data" Google Sheet
+  PHOTOS_FOLDER_ID: "1pToMfFZ7XJvYnHt91xuroguEnlnEJLP9",             // "Photos" folder (talent headshots)
+  VAULT_SHEET_ID: "1-EmnhLYgnLjK3xfhYbpFVyAbt-20Egddr6FizHJXDc4",               // "BCG HQ Vault" Google Sheet, in the admin-only folder
+  VAULT_FOLDER_ID: "1u2gAp4Z_YblN2o9aKe7ewXzDih3LDpWC",              // admin-only folder that holds passport / ID scans
   POLL_SECONDS: 60,                 // how often open dashboards pick up other people's changes
   PASSWORD_HASH: "pbkdf2-sha256$600000$DhecmUpWDsOephVXo+8yDw==$uDWNHZck72DBhtwvpo7dwk5qOTwOAalsxGG4JZEbJsc="                 // team password, scrambled. Set it with: python3 set-password.py
 };
