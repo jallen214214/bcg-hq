@@ -604,7 +604,8 @@ function fieldHTML(f, v){
   else if (f.type === "contract") inp = `<select id="${id}"><option value="">None</option>${S.contracts.map(c=>`<option value="${esc(c.id)}" ${c.id===v?"selected":""}>${esc(c.title)}${c.brand?" · "+esc(c.brand):""}</option>`).join("")}</select>`;
   else if (f.type === "textarea") inp = `<textarea id="${id}" rows="3">${esc(v)}</textarea>`;
   else inp = `<input type="${f.type||"text"}" id="${id}" value="${esc(v)}"${req}${f.ph?` placeholder="${esc(f.ph)}"`:""}${f.type==="number"?' step="any"':""}>`;
-  return `<label class="${cls}">${esc(f.l)}${f.req?" *":""}${inp}</label>`;
+  const open = f.k === "link" && /^https?:\/\//.test(v||"") ? ` <a href="${esc(v)}" target="_blank" rel="noopener" style="color:var(--accent);font-weight:500">Open file ↗</a>` : "";
+  return `<label class="${cls}">${esc(f.l)}${f.req?" *":""}${open}${inp}</label>`;
 }
 function openForm(col, rec = {}, preset = {}){
   const sc = SCHEMA[col]; const r = {...preset, ...rec}; const isNew = !rec.id;
@@ -674,7 +675,7 @@ function banner(){
 }
 const EYEBROW = {overview:"01 — Today", clients:"02 — Roster", contracts:"03 — Deals", contacts:"04 — Brand Book", finance:"05 — Money", nda:"06 — NDAs", brands:"07 — Brands Index"};
 const header = (title, sub, actions="") => `<div class="head"><div><div class="eyebrow">${EYEBROW[UI.view]||""}</div><h1>${title}</h1>${sub?`<p class="sub">${sub}</p>`:""}</div><div class="row">${actions}</div></div>`;
-const SAMPLE_NOTE = `<div class="banner info" style="margin-bottom:16px"><span class="pill warn" style="margin-right:8px">Sample figures</span>Fees, deal values and payment amounts are illustrative placeholders, not BCG's actual financials.</div>`;
+const SAMPLE_NOTE = "";
 const addBtn = (col, label) => `<button class="btn primary" data-add="${col}" ${canWrite?"":"disabled"}>${label}</button>`;
 
 function contractState(c){
@@ -837,7 +838,7 @@ _contractsTable(){
      <td class="num">${c.value!=null?money(c.value):"—"}</td>
      <td class="s" style="white-space:nowrap">${fmtDate(c.start)} → ${fmtDate(c.end)}</td>
      <td><span class="pill ${st.cls}"><i></i>${esc(st.t)}</span></td>
-     <td><button class="btn ghost sm" data-edit="contracts:${esc(c.id)}">Edit</button></td></tr>`}).join("")}
+     <td style="white-space:nowrap">${/^https?:\/\//.test(c.link||"")?`<a class="btn ghost sm" href="${esc(c.link)}" target="_blank" rel="noopener">File</a> `:""}<button class="btn ghost sm" data-edit="contracts:${esc(c.id)}">Edit</button></td></tr>`}).join("")}
    </tbody></table></div>` : `<div class="empty">${S.contracts.length ? "No contracts match these filters." : "No contracts yet. Add your first one with “Add contract”."}</div>`}
   </div>
   ${sel.length>=2 ? compareTable(sel) : `<div class="empty" style="margin-top:16px">Tick ${sel.length===1?"one more contract":"two or more contracts"} above to compare payment terms, IP, exclusivity, renewal and more.</div>`}`;
